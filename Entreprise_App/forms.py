@@ -25,8 +25,14 @@ class EntrepriseForm(forms.ModelForm):
 class InscriptionForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = utilisateur
-        #fields =('username', 'email', 'telephone','role')
-        fields =UserCreationForm.Meta.fields + ('email', 'telephone','role')  # Ajoutez les champs supplémentaires ici
+        fields = UserCreationForm.Meta.fields + ('email', 'telephone', 'role')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['role'].choices = [
+            choice for choice in self.fields['role'].choices
+            if choice[0] != 'admin'
+        ]
 
 Utilisateur = get_user_model()
 

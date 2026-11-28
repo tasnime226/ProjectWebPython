@@ -1,8 +1,8 @@
 <h1>Liste des offres</h1>
 
-<a href="{% url 'offre:offre_create_class' %}">
-    Ajouter une offre
-</a>
+{% if user.is_authenticated and user.role == 'transporteur' or user.is_superuser or user.role == 'admin' %}
+    <a href="{% url 'offre:offre_create_class' %}">Ajouter une offre</a>
+{% endif %}
 
 <table border="1">
     <tr>
@@ -29,13 +29,15 @@
                 Voir détails
             </a>
 
-            <a href="{% url 'offre:offre_update_class' off.pk %}">
-                Modifier
-            </a>
-
-            <a href="{% url 'offre:offre_delete_class' off.pk %}">
-                Supprimer
-            </a>
+            {% if user.is_superuser or user.role == 'admin' %}
+                <a href="{% url 'offre:offre_update_class' off.pk %}">Modifier</a>
+                <a href="{% url 'offre:offre_delete_class' off.pk %}">Supprimer</a>
+            {% elif user.is_authenticated and user.role == 'chargeur' and off.expedition.entreprise.gerant_id == user.pk %}
+                <a href="{% url 'offre:offre_update_class' off.pk %}">Gérer l'offre</a>
+            {% elif user.is_authenticated and user.role == 'transporteur' and off.transporteur.gerant_id == user.pk %}
+                <a href="{% url 'offre:offre_update_class' off.pk %}">Modifier</a>
+                <a href="{% url 'offre:offre_delete_class' off.pk %}">Supprimer</a>
+            {% endif %}
         </td>
     </tr>
 

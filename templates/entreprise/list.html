@@ -1,9 +1,17 @@
 
 <h1>Liste des entreprises</h1>
 
-<a href="{% url 'entreprise:entreprise_create_class' %}">
-    Ajouter une entreprise
-</a>
+{% if user.is_authenticated %}
+    <p>Bonjour, {{ user.username }}</p>
+    <form method="post" action="{% url 'Logout' %}">
+        {% csrf_token %}
+        <button type="submit">Se déconnecter</button>
+    </form>
+{% endif %}
+
+{% if user.is_authenticated and not user.entreprise or user.is_superuser or user.role == 'admin' %}
+    <a href="{% url 'entreprise:entreprise_create_class' %}">Ajouter une entreprise</a>
+{% endif %}
 
 <table border="1">
     <tr>
@@ -28,13 +36,12 @@
                 Voir détails
             </a>
 
-            <a href="{% url 'entreprise:entreprise_update_class' ent.pk %}">
-                Modifier
-            </a>
-
-            <a href="{% url 'entreprise:entreprise_delete_class' ent.pk %}">
-                Supprimer
-            </a>
+            {% if user.is_authenticated and ent.gerant_id == user.pk or user.is_superuser or user.role == 'admin' %}
+                <a href="{% url 'entreprise:entreprise_update_class' ent.pk %}">Modifier</a>
+            {% endif %}
+            {% if user.is_superuser or user.role == 'admin' %}
+                <a href="{% url 'entreprise:entreprise_delete_class' ent.pk %}">Supprimer</a>
+            {% endif %}
         </td>
     </tr>
 

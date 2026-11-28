@@ -1,75 +1,122 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.http import HttpResponse
-from django.views.decorators.http import require_POST
-
-from .models import Vehicule
-from .forms import VehiculeForm
-
-from django.views.generic import ListView, DetailView
-from django.views.generic import CreateView, UpdateView, DeleteView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+
+from Entreprise_App.permissions import (
+    OwnCompanyQuerysetMixin,
+    RoleRequiredMixin,
+    get_user_company,
+    is_admin,
+    role_required,
+)
+from .forms import VehiculeForm
+from .models import Vehicule
 
 
-# 1. LIST : afficher tous les véhicules
+def visible_vehicles(user):
+    vehicles = Vehicule.objects.all()
+    if is_admin(user):
+        return vehicles
+    if not user.is_authenticated or user.role != 'transporteur':
+        return vehicles.none()
+    company = get_user_company(user, 'transporteur')
+    return vehicles.filter(proprietaire=company) if company else vehicles.none()
+
 
 def listVehicules(request):
-    liste = Vehicule.objects.all()
-    return render(request, 'vehicule/list.html', {'liste': liste})
+    if not request.user.is_authenticated:
+        return redirect('Login')
+    return render(request, 'vehicule/list.html', {'liste': visible_vehicles(request.user)})
 
-
-# 2. DETAILS : afficher un véhicule
 
 def detailsVehicule(request, pk):
-    vehicule = get_object_or_404(Vehicule, pk=pk)
+    if not request.user.is_authenticated:
+        return redirect('Login')
+    vehicule = get_object_or_404(visible_vehicles(request.user), pk=pk)
     return render(request, 'vehicule/details.html', {'veh': vehicule})
 
 
-# 3. DELETE : supprimer un véhicule
-
+@role_required('transporteur')
 @require_POST
 def supprimerVehicule(request, pk):
-    vehicule = get_object_or_404(Vehicule, pk=pk)
+    queryset = visible_vehicles(request.user)
+    if not is_admin(request.user):
+        queryset = queryset.filter(proprietaire__gerant=request.user)
+    vehicule = get_object_or_404(queryset, pk=pk)
     vehicule.delete()
     return redirect('vehicule:list')
 
 
-# 4. LIST avec ListView
-
-class Vehicule_list(ListView):
+class Vehicule_list(LoginRequiredMixin, ListView):
     model = Vehicule
     template_name = 'vehicule/list.html'
     context_object_name = 'liste'
 
+    def get_queryset(self):
+        return visible_vehicles(self.request.user)
 
-# 5. DETAILS avec DetailView
 
-class Vehicule_details(DetailView):
+class Vehicule_details(LoginRequiredMixin, DetailView):
     model = Vehicule
     template_name = 'vehicule/details.html'
     context_object_name = 'veh'
 
+    def get_queryset(self):
+        return visible_vehicles(self.request.user)
 
-# 6. DELETE avec DeleteView
 
-class Vehicule_delete(DeleteView):
+class Vehicule_delete(RoleRequiredMixin, OwnCompanyQuerysetMixin, DeleteView):
+    allowed_roles = ('transporteur',)
+    company_lookup = 'proprietaire'
     model = Vehicule
     template_name = 'vehicule/confirm_delete.html'
     success_url = reverse_lazy('vehicule:list')
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_admin(self.request.user):
+            return queryset
+        return queryset.filter(proprietaire__gerant=self.request.user)
 
-# 7. CREATE avec CreateView
 
-class Vehicule_create(CreateView):
+class Vehicule_create(RoleRequiredMixin, CreateView):
+    allowed_roles = ('transporteur',)
     model = Vehicule
     template_name = 'vehicule/form.html'
     form_class = VehiculeForm
     success_url = reverse_lazy('vehicule:list')
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        if not is_admin(self.request.user):
+            form.fields.pop('proprietaire', None)
+        return form
 
-# 8. UPDATE avec UpdateView
+    def form_valid(self, form):
+        if not is_admin(self.request.user):
+            company = get_user_company(self.request.user, 'transporteur')
+            if company is None:
+                form.add_error(
+                    None,
+                    "Vous devez créer votre entreprise transporteur avant d'ajouter un véhicule.",
+                )
+                return self.form_invalid(form)
+            form.instance.proprietaire = company
+        return super().form_valid(form)
 
-class Vehicule_update(UpdateView):
+
+class Vehicule_update(RoleRequiredMixin, OwnCompanyQuerysetMixin, UpdateView):
+    allowed_roles = ('transporteur',)
+    company_lookup = 'proprietaire'
     model = Vehicule
     template_name = 'vehicule/form.html'
     form_class = VehiculeForm
     success_url = reverse_lazy('vehicule:list')
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        if not is_admin(self.request.user):
+            form.fields.pop('proprietaire', None)
+        return form

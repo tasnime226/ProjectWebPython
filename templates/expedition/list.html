@@ -144,7 +144,7 @@
 
 
     <!-- AJOUTER UNE EXPEDITION : CHARGEUR -->
-    {% if user.is_authenticated and user.role == 'chargeur' %}
+    {% if user.is_authenticated and user.role == 'chargeur' or user.is_superuser or user.role == 'admin' %}
 
         <p>
             <a href="{% url 'expedition:expedition_create_class' %}"
@@ -217,7 +217,7 @@
 
 
                         <!-- MODIFIER ET SUPPRIMER : PROPRIETAIRE CHARGEUR -->
-                        {% if user.is_authenticated and user.role == 'chargeur' and expedition.entreprise_id == user.entreprise.id %}
+                        {% if user.is_authenticated and user.role == 'chargeur' and expedition.entreprise.gerant_id == user.pk or user.is_superuser or user.role == 'admin' %}
 
                             |
 

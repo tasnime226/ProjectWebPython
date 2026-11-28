@@ -1,10 +1,18 @@
 from django.test import TestCase
 from django.utils import timezone
 
+from .forms import InscriptionForm
 from .models import Entreprise, utilisateur
 
 
 class UtilisateurIdGenerationTests(TestCase):
+    def test_public_registration_does_not_offer_admin_role(self):
+        form = InscriptionForm()
+        self.assertNotIn(
+            'admin',
+            [role for role, _label in form.fields['role'].choices],
+        )
+
     def test_generate_user_id_uses_highest_existing_id(self):
         year_prefix = f"{timezone.now():%Y}_user_"
         utilisateur.objects.create(

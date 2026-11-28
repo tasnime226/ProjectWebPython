@@ -1,8 +1,8 @@
 <h1>Liste des véhicules</h1>
 
-<a href="{% url 'vehicule:vehicule_create_class' %}">
-    Ajouter un véhicule
-</a>
+{% if user.is_authenticated and user.role == 'transporteur' or user.is_superuser or user.role == 'admin' %}
+    <a href="{% url 'vehicule:vehicule_create_class' %}">Ajouter un véhicule</a>
+{% endif %}
 
 <table border="1">
     <tr>
@@ -25,13 +25,10 @@
                 Voir détails
             </a>
 
-            <a href="{% url 'vehicule:vehicule_update_class' veh.pk %}">
-                Modifier
-            </a>
-
-            <a href="{% url 'vehicule:vehicule_delete_class' veh.pk %}">
-                Supprimer
-            </a>
+            {% if user.is_authenticated and user.role == 'transporteur' and veh.proprietaire.gerant_id == user.pk or user.is_superuser or user.role == 'admin' %}
+                <a href="{% url 'vehicule:vehicule_update_class' veh.pk %}">Modifier</a>
+                <a href="{% url 'vehicule:vehicule_delete_class' veh.pk %}">Supprimer</a>
+            {% endif %}
            
         </td>
     </tr>
